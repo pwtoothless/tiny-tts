@@ -1,0 +1,83 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libsndfile1
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-wyoming.txt onnxruntime pytest pytest-asyncio
+          pip install --no-deps --no-build-isolation .
+
+      - name: Download NLTK data
+        run: |
+          python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True); nltk.download('averaged_perceptron_tagger', quiet=True); nltk.download('cmudict', quiet=True)"
+
+      - name: Run unit, protocol, and ONNX E2E tests
+        run: pytest -v tests/test_wyoming_handler.py
+
+      - name: Verify CLI entrypoint
+        run: tiny-tts-wyoming --help
+
+  docker-build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build CPU Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: cpu
+          push: false
+          load: true
+          tags: tiny-tts:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test Docker container
+        run: |
+          docker run -d --name tinytts-ci -p 10200:10200 -e TINYTTS_ZEROCONF=false tiny-tts:ci
+          trap "docker logs tinytts-ci || true; docker rm -f tinytts-ci || true" EXIT
+          python - << 'EOF'
+          import socket, time
+          for _ in range(30):
+              try:
+                  with socket.create_connection(("127.0.0.1", 10200), timeout=2) as s:
+                      s.sendall(b'{"type":"describe"}\n')
+                      data = s.recv(4096)
+                      assert b"tinytts" in data, f"Unexpected response: {data}"
+                      print("Container Describe check passed:", data[:120])
+                      break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise RuntimeError("Timed out waiting for tiny-tts container on port 10200")
+          EOF

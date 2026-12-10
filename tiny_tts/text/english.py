@@ -57,7 +57,7 @@ def map_phoneme(ph):
 def read_dict():
     g2p_dict = {}
     start_line = 49
-    with open(CMU_DICT_PATH) as f:
+    with open(CMU_DICT_PATH, encoding="utf-8", errors="ignore") as f:
         line = f.readline()
         line_index = 1
         while line:
@@ -126,7 +126,10 @@ def normalize_text(text):
 
 
 model_id = 'bert-base-uncased'
-tokenizer = AutoTokenizer.from_pretrained(model_id)
+tokenizer = AutoTokenizer.from_pretrained(
+    model_id,
+    local_files_only=os.environ.get("HF_HUB_OFFLINE", "0") == "1",
+)
 
 
 def grapheme_to_phoneme(text, pad_start_end=True, tokenized=None):

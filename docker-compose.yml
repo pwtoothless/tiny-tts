@@ -1,0 +1,33 @@
+services:
+  tiny-tts:
+    image: ghcr.io/pwtoothless/tiny-tts:latest
+    build:
+      context: .
+      target: cpu
+    container_name: tiny-tts-wyoming
+    # Host networking enables mDNS/Zeroconf (_wyoming._tcp.local.) auto-discovery
+    # on Ubuntu Server and TrueNAS SCALE.
+    # On Docker Desktop (Windows/macOS), comment out network_mode and uncomment ports
+    # below, then add the Wyoming integration in Home Assistant at <host-ip>:10200.
+    network_mode: host
+    # ports:
+    #   - "10200:10200"
+    environment:
+      TINYTTS_URI: "tcp://0.0.0.0:10200"
+      TINYTTS_DEVICE: "auto" # auto | cpu | cuda
+      TINYTTS_SPEED: "1.0"
+      # TINYTTS_OUTPUT_SR: "22050" # Optional: resample from native 44100 Hz
+      TINYTTS_ZEROCONF: "true"
+      TINYTTS_ZEROCONF_NAME: "tinytts"
+    restart: unless-stopped
+
+    # Optional: To run with NVIDIA CUDA GPU, switch image to :gpu (or target: gpu)
+    # and uncomment the lines below:
+    # image: ghcr.io/pwtoothless/tiny-tts:gpu
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]

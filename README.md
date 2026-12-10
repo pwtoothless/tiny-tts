@@ -102,6 +102,36 @@ Output files are saved to `infer_outputs/`.
 
 ---
 
+## Home Assistant / Wyoming Docker
+
+TinyTTS can run as a standalone local **Wyoming Protocol** TTS server for Home Assistant with automatic **Zeroconf / mDNS** discovery (`_wyoming._tcp.local.`).
+
+### Quick Start (Docker Compose)
+
+```bash
+docker compose up -d
+```
+
+- **Ubuntu Server / TrueNAS SCALE**: Uses `network_mode: host` so Home Assistant automatically discovers **Wyoming Protocol (`tinytts`)** under **Settings → Devices & Services**.
+- **Docker Desktop (Windows / macOS)**: Comment out `network_mode: host` and uncomment `ports: ["10200:10200"]` in `docker-compose.yml`, then add the Wyoming integration in Home Assistant manually using `<host-ip>:10200`.
+
+### Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `TINYTTS_URI` | `tcp://0.0.0.0:10200` | Bind URI for the Wyoming TCP server |
+| `TINYTTS_DEVICE` | `auto` | ONNX Runtime backend: `auto`, `cpu`, or `cuda` |
+| `TINYTTS_OUTPUT_SR` | *(native 44100)* | Optional output sample rate (e.g. `22050`, `16000`) |
+| `TINYTTS_SPEED` | `1.0` | Speech speed multiplier (`>1` faster, `<1` slower) |
+| `TINYTTS_ZEROCONF` | `true` | Enable/disable `_wyoming._tcp.local.` mDNS discovery |
+| `TINYTTS_ZEROCONF_NAME` | `tinytts` | Advertised Zeroconf service name |
+
+### GPU Support (Optional CUDA)
+
+Use the `:gpu` image tag (`ghcr.io/pwtoothless/tiny-tts:gpu`) or build `--target gpu`, set `TINYTTS_DEVICE=cuda`, and pass your NVIDIA GPU to the container.
+
+---
+
 ## Python API
 
 You can easily use TinyTTS directly in your Python code:
