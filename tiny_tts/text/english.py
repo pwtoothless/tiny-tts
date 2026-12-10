@@ -117,7 +117,35 @@ def parse_syllables(syllables):
     return phonemes, tones
 
 
+def _clean_tts_text(text: str) -> str:
+    """Normalize unicode punctuation, symbols, and markdown from LLM/HA text."""
+    text = (
+        text.replace("\u202f", " ")
+        .replace("\u00a0", " ")
+        .replace("\u200b", "")
+        .replace("\u2018", "'")
+        .replace("\u2019", "'")
+        .replace("\u201c", '"')
+        .replace("\u201d", '"')
+        .replace("\u2010", "-")
+        .replace("\u2011", "-")
+        .replace("\u2012", "-")
+        .replace("\u2013", "-")
+        .replace("\u2014", "-")
+    )
+    # Strip common markdown formatting (e.g. **bold**, `code`)
+    text = re.sub(r"\*\*|__|`|~~", "", text)
+    # Expand degree and percentage symbols before number normalization
+    text = re.sub(r"°\s*F\b", " degrees fahrenheit", text, flags=re.IGNORECASE)
+    text = re.sub(r"°\s*C\b", " degrees celsius", text, flags=re.IGNORECASE)
+    text = text.replace("°", " degrees ")
+    text = re.sub(r"(\d)\s*%", r"\1 percent", text)
+    text = text.replace("%", " percent ")
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def normalize_text(text):
+    text = _clean_tts_text(text)
     text = text.lower()
     text = expand_time_english(text)
     text = normalize_numbers(text)
