@@ -1,26 +1,19 @@
 import os
-import torch
-import soundfile as sf
-from tiny_tts.text.english import normalize_text, grapheme_to_phoneme
-from tiny_tts.text import phonemes_to_ids
-from tiny_tts.nn import commons
-from tiny_tts.models.synthesizer import VoiceSynthesizer
-from tiny_tts.text.symbols import symbols
-from tiny_tts.utils.config import (
-    SAMPLING_RATE, SEGMENT_FRAMES, ADD_BLANK, SPEC_CHANNELS,
-    N_SPEAKERS, SPK2ID, MODEL_PARAMS,
-)
-from tiny_tts.infer import load_engine
+
 
 class TinyTTS:
     def __init__(self, checkpoint_path=None, device=None):
+        import torch
+        from tiny_tts.infer import load_engine
+
+        self._torch = torch
         if device is None:
             self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
         else:
             self.device = device
             
         if checkpoint_path is None:
-            # Look for default checkpoint in pacakage
+            # Look for default checkpoint in package
             pkg_dir = os.path.dirname(os.path.abspath(__file__))
             default_ckpt = os.path.join(os.path.dirname(pkg_dir), "checkpoints", "G.pth")
             # 2. Check HuggingFace Cache / Download
@@ -40,6 +33,13 @@ class TinyTTS:
 
     def speak(self, text, output_path="output.wav", speaker="MALE", speed=1.0):
         """Synthesize text to speech and save to output_path."""
+        import soundfile as sf
+        from tiny_tts.text.english import normalize_text, grapheme_to_phoneme
+        from tiny_tts.text import phonemes_to_ids
+        from tiny_tts.nn import commons
+        from tiny_tts.utils.config import SAMPLING_RATE, ADD_BLANK, SPK2ID
+
+        torch = self._torch
         print(f"Synthesizing: {text}")
 
         # Normalize text

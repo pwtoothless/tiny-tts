@@ -26,6 +26,7 @@ setup(
     entry_points={
         "console_scripts": [
             "tiny-tts=tiny_tts.infer:main",
+            "tiny-tts-wyoming=tiny_tts.wyoming.__main__:run",
         ],
     },
 )
