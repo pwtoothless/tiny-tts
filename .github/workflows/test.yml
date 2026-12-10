@@ -67,14 +67,29 @@ jobs:
           docker run -d --name tinytts-ci -p 10200:10200 -e TINYTTS_ZEROCONF=false tiny-tts:ci
           trap "docker logs tinytts-ci || true; docker rm -f tinytts-ci || true" EXIT
           python - << 'EOF'
-          import socket, time
+          import json, socket, time
           for _ in range(30):
               try:
-                  with socket.create_connection(("127.0.0.1", 10200), timeout=2) as s:
+                  with socket.create_connection(("127.0.0.1", 10200), timeout=5) as s:
                       s.sendall(b'{"type":"describe"}\n')
-                      data = s.recv(4096)
-                      assert b"tinytts" in data, f"Unexpected response: {data}"
-                      print("Container Describe check passed:", data[:120])
+                      buf = b""
+                      while b"\n" not in buf:
+                          chunk = s.recv(4096)
+                          if not chunk:
+                              break
+                          buf += chunk
+                      header_line, rest = buf.split(b"\n", 1)
+                      header = json.loads(header_line.decode("utf-8"))
+                      assert header["type"] == "info", f"Unexpected header: {header}"
+                      data_len = header.get("data_length", 0)
+                      while len(rest) < data_len:
+                          chunk = s.recv(4096)
+                          if not chunk:
+                              break
+                          rest += chunk
+                      payload = rest[:data_len]
+                      assert b"tinytts" in payload, f"Unexpected payload: {payload}"
+                      print("Container Describe check passed:", payload[:160])
                       break
               except OSError:
                   time.sleep(1)
