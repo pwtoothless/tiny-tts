@@ -77,6 +77,7 @@ class TinyTTSEventHandler(AsyncEventHandler):
         noise_scale: float = 0.667,
         noise_scale_w: float = 0.8,
         samples_per_chunk: int = 1024,
+        pad_end_ms: int = 400,
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
@@ -88,6 +89,7 @@ class TinyTTSEventHandler(AsyncEventHandler):
         self.noise_scale = noise_scale
         self.noise_scale_w = noise_scale_w
         self.samples_per_chunk = samples_per_chunk
+        self.pad_end_ms = max(0, pad_end_ms)
 
         self._is_streaming = False
         self._streaming_audio_started = False
@@ -162,6 +164,30 @@ class TinyTTSEventHandler(AsyncEventHandler):
             )
         return audio_started, len(pcm_bytes)
 
+    async def _emit_trailing_silence(self, sample_rate: int) -> int:
+        """Emit trailing silence so playback devices do not clip the final word."""
+        if self.pad_end_ms <= 0:
+            return 0
+        num_samples = int(sample_rate * (self.pad_end_ms / 1000.0))
+        if num_samples <= 0:
+            return 0
+        silence_bytes = b"\x00" * (num_samples * 2)
+        for chunk in chunk_pcm(
+            silence_bytes,
+            samples_per_chunk=self.samples_per_chunk,
+            sample_width=2,
+            channels=1,
+        ):
+            await self.write_event(
+                AudioChunk(
+                    rate=sample_rate,
+                    width=2,
+                    channels=1,
+                    audio=chunk,
+                ).event()
+            )
+        return len(silence_bytes)
+
     async def handle_event(self, event: Event) -> bool:
         if Describe.is_type(event.type):
             logger.info("Describe request received")
@@ -202,6 +228,8 @@ class TinyTTSEventHandler(AsyncEventHandler):
                     await self.write_event(
                         AudioStart(rate=self._effective_rate, width=2, channels=1).event()
                     )
+                else:
+                    total_bytes += await self._emit_trailing_silence(self._effective_rate)
                 await self.write_event(AudioStop().event())
                 logger.info(
                     "Synthesize completed (%d sentences, %d total bytes, AudioStop sent)",
@@ -245,6 +273,8 @@ class TinyTTSEventHandler(AsyncEventHandler):
                     await self.write_event(
                         AudioStart(rate=self._effective_rate, width=2, channels=1).event()
                     )
+                else:
+                    await self._emit_trailing_silence(self._effective_rate)
                 await self.write_event(AudioStop().event())
                 await self.write_event(SynthesizeStopped().event())
                 self._reset_streaming()

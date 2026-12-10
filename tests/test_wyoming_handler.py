@@ -120,6 +120,7 @@ async def test_oneshot_synthesize_splits_sentences_and_streams():
         engine,
         asyncio.Lock(),
         samples_per_chunk=1024,
+        pad_end_ms=0,
     )
 
     keep_open = await handler.handle_event(
