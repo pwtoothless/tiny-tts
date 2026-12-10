@@ -41,8 +41,7 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest
-            type=sha,prefix=sha-
-            type=ref,event=branch
+            type=raw,value=cpu
 
       - name: Build and push multi-arch CPU image
         uses: docker/build-push-action@v6
@@ -51,6 +50,8 @@ jobs:
           target: cpu
           platforms: linux/amd64,linux/arm64
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -80,7 +81,6 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=gpu
-            type=sha,prefix=gpu-sha-
 
       - name: Build and push CUDA GPU image
         uses: docker/build-push-action@v6
@@ -89,6 +89,8 @@ jobs:
           target: gpu
           platforms: linux/amd64
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
