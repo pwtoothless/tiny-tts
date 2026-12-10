@@ -93,6 +93,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="PCM samples per Wyoming AudioChunk (default: 1024)",
     )
     parser.add_argument(
+        "--pad-end-ms",
+        type=int,
+        default=int(os.environ.get("TINYTTS_PAD_END_MS", "400")),
+        help="Trailing silence in milliseconds before AudioStop (default: 400)",
+    )
+    parser.add_argument(
         "--zeroconf",
         action=argparse.BooleanOptionalAction,
         default=_env_bool("TINYTTS_ZEROCONF", True),
@@ -174,6 +180,7 @@ async def main(argv=None) -> None:
                 noise_scale=args.noise_scale,
                 noise_scale_w=args.noise_scale_w,
                 samples_per_chunk=args.samples_per_chunk,
+                pad_end_ms=args.pad_end_ms,
             )
         )
     finally:
