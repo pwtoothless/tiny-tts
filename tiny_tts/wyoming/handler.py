@@ -124,20 +124,21 @@ class TinyTTSEventHandler(AsyncEventHandler):
         text: str,
         speaker: str,
         audio_started: bool,
-    ) -> bool:
+    ) -> tuple[bool, int]:
         """Synthesize a sentence and emit AudioStart (if needed) + AudioChunk events."""
         cleaned = text.strip()
         if not cleaned:
-            return audio_started
+            return audio_started, 0
 
         pcm_bytes, sample_rate = await self._synthesize_sentence(cleaned, speaker)
         duration_s = len(pcm_bytes) / (2 * sample_rate) if sample_rate else 0.0
         logger.info(
-            "Synthesized %d chars -> %d bytes (%.2fs @ %dHz)",
+            "Synthesized %d chars -> %d bytes (%.2fs @ %dHz): %r",
             len(cleaned),
             len(pcm_bytes),
             duration_s,
             sample_rate,
+            cleaned[:80],
         )
         if not audio_started:
             await self.write_event(
@@ -159,7 +160,7 @@ class TinyTTSEventHandler(AsyncEventHandler):
                     audio=chunk,
                 ).event()
             )
-        return audio_started
+        return audio_started, len(pcm_bytes)
 
     async def handle_event(self, event: Event) -> bool:
         if Describe.is_type(event.type):
@@ -190,17 +191,23 @@ class TinyTTSEventHandler(AsyncEventHandler):
                     sentences.append(remainder)
 
                 audio_started = False
+                total_bytes = 0
                 for sentence in sentences:
-                    audio_started = await self._emit_sentence_audio(
+                    audio_started, sent_bytes = await self._emit_sentence_audio(
                         sentence, speaker, audio_started
                     )
+                    total_bytes += sent_bytes
 
                 if not audio_started:
                     await self.write_event(
                         AudioStart(rate=self._effective_rate, width=2, channels=1).event()
                     )
                 await self.write_event(AudioStop().event())
-                logger.info("Synthesize completed (AudioStop sent)")
+                logger.info(
+                    "Synthesize completed (%d sentences, %d total bytes, AudioStop sent)",
+                    len(sentences),
+                    total_bytes,
+                )
                 return True
 
             if SynthesizeStart.is_type(event.type):
@@ -220,7 +227,7 @@ class TinyTTSEventHandler(AsyncEventHandler):
                 if chunk.text:
                     speaker = _resolve_speaker(self._streaming_voice)
                     for sentence in self._sentence_detector.add_chunk(chunk.text):
-                        self._streaming_audio_started = await self._emit_sentence_audio(
+                        self._streaming_audio_started, _ = await self._emit_sentence_audio(
                             sentence, speaker, self._streaming_audio_started
                         )
                 return True
@@ -231,7 +238,7 @@ class TinyTTSEventHandler(AsyncEventHandler):
                 speaker = _resolve_speaker(self._streaming_voice)
                 remainder = self._sentence_detector.finish()
                 if remainder:
-                    self._streaming_audio_started = await self._emit_sentence_audio(
+                    self._streaming_audio_started, _ = await self._emit_sentence_audio(
                         remainder, speaker, self._streaming_audio_started
                     )
                 if not self._streaming_audio_started:
